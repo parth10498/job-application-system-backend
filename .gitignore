@@ -1,0 +1,35 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Virtual Environment
+venv/
+.venv/
+env/
+ENV/
+
+# Sensitive secrets & local configs
+.env
+*.env.local
+
+# Database & SQLite files
+*.db
+*.sqlite
+*.sqlite3
+jobs.db
+
+# Uploads & Screenshots runtime data
+uploads/*
+!uploads/.gitkeep
+screenshots/*
+!screenshots/.gitkeep
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
