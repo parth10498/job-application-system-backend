@@ -9,6 +9,7 @@ from app.models.models import TelegramAccount, Application, User
 from app.schemas.schemas import TelegramLinkResponse, TelegramStatusResponse
 from app.services.security import get_current_user
 from app.services.telegram import generate_link_code, send_telegram_message, answer_callback_query
+from app.services.telegram_channel_parser import process_telegram_job_post
 
 logger = logging.getLogger(__name__)
 
@@ -114,8 +115,51 @@ async def process_update_data(data: Dict[str, Any], db: Session) -> Dict[str, An
                     "To link your account, open the dashboard Preferences, click <b>Connect Telegram</b>, and tap the link or send <code>/start LINK...</code> here."
                 )
                 return {"status": "help_sent"}
+        else:
+            # Handle forwarded job vacancies from channels (e.g. IT - Helping Hands@Surat) or direct job text
+            fwd_chat = msg.get("forward_from_chat", {})
+            fwd_title = fwd_chat.get("title") or (f"@{fwd_chat.get('username')}" if fwd_chat.get("username") else None)
 
-    # 2. Handle Callback Queries from Inline Buttons
+            job_result = await process_telegram_job_post(
+                text=text,
+                sender_chat_id=chat_id,
+                db=db,
+                channel_title="IT - Helping Hands@Surat",
+                forwarded_from=fwd_title
+            )
+            if job_result:
+                return job_result
+            else:
+                await send_telegram_message(
+                    chat_id,
+                    "💡 <b>Job Channel Connector Active!</b>\n\n"
+                    "You can forward any IT vacancy post from Telegram channels (like <b>IT - Helping Hands@Surat</b>) directly to this bot.\n\n"
+                    "⚡ <b>What happens automatically:</b>\n"
+                    "• Extracts role, company, location & contact info\n"
+                    "• Evaluates your match score against your CV\n"
+                    "• Drafts a custom cover letter\n"
+                    "• Adds it to your Applications Dashboard with 1-click triage!"
+                )
+                return {"status": "info_sent"}
+
+    # 2. Handle Direct Channel Posts (if bot is added to a channel/group)
+    if "channel_post" in data:
+        cp = data["channel_post"]
+        cp_text = cp.get("text", "")
+        cp_chat = cp.get("chat", {})
+        cp_title = cp_chat.get("title") or "IT - Helping Hands@Surat"
+
+        active_accounts = db.query(TelegramAccount).filter(TelegramAccount.is_active == True, TelegramAccount.chat_id != None).all()
+        for acc in active_accounts:
+            await process_telegram_job_post(
+                text=cp_text,
+                sender_chat_id=acc.chat_id,
+                db=db,
+                channel_title=cp_title
+            )
+        return {"status": "channel_post_processed"}
+
+    # 3. Handle Callback Queries from Inline Buttons
     if "callback_query" in data:
         cb = data["callback_query"]
         cb_id = cb.get("id")
