@@ -61,3 +61,13 @@ Build and run using the production Dockerfile:
 docker build -t job-application-backend .
 docker run -d -p 8000:8000 --env-file .env --name job-backend job-application-backend
 ```
+
+## API quick check
+
+With the local server running, inspect the OpenAPI schema:
+
+```bash
+curl http://localhost:8000/openapi.json
+```
+
+Use Swagger UI to explore the actual endpoints and authentication requirements. Use test credentials and review application submissions before sending them to employers. Do not commit tokens, resumes or personal applicant data.
